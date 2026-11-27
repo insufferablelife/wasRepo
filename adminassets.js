@@ -1,10 +1,30 @@
 const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
 // Admin asset management, mounted at /admin/assets in app.js
 // (checkAuthenticated + checkAdmin are applied where it is mounted)
 module.exports = (db) => {
     const router = express.Router();
     const p = db.promise();
+
+    // ---------------------------------------------------------
+    // File upload (INSECURE ON PURPOSE - unrestricted file upload)
+    //  - no file type / extension / MIME check
+    //  - no size limit
+    //  - keeps the client-supplied filename
+    //  - saves into public/images, which express.static serves to everyone
+    // ---------------------------------------------------------
+    const uploadDir = path.join(__dirname, 'public', 'images');
+    fs.mkdirSync(uploadDir, { recursive: true });
+
+    const upload = multer({
+        storage: multer.diskStorage({
+            destination: (req, file, cb) => cb(null, uploadDir),
+            filename: (req, file, cb) => cb(null, file.originalname)
+        })
+    });
 
     // A unit (asset row) is free when it has no Approved (i.e. currently on loan) request
     const UNIT_FREE = `a.id NOT IN (
@@ -57,8 +77,10 @@ module.exports = (db) => {
     // ---------------------------------------------------------
     // Models
     // ---------------------------------------------------------
-    router.post('/models', (req, res) => {
-        const { name, type, specs, image_url } = req.body;
+    router.post('/models', upload.single('image'), (req, res) => {
+        const { name, type, specs } = req.body;
+        // An uploaded file wins over the typed image path
+        const image_url = req.file ? '/images/' + req.file.originalname : req.body.image_url;
 
         if (!name || !type) {
             req.flash('error', 'Model name and type are required.');
@@ -102,9 +124,11 @@ module.exports = (db) => {
         });
     });
 
-    router.post('/models/:id/edit', (req, res) => {
+    router.post('/models/:id/edit', upload.single('image'), (req, res) => {
         const id = req.params.id;
-        const { name, type, specs, image_url } = req.body;
+        const { name, type, specs } = req.body;
+        // Uploading a new file replaces the image; otherwise the typed path is used
+        const image_url = req.file ? '/images/' + req.file.originalname : req.body.image_url;
 
         if (!name || !type) {
             req.flash('error', 'Model name and type are required.');

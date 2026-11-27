@@ -21,7 +21,7 @@
 
     <div class="card">
         <div class="card-body">
-            <form action="/admin/assets/models/<%= model.id %>/edit" method="POST">
+            <form action="/admin/assets/models/<%= model.id %>/edit" method="POST" enctype="multipart/form-data">
                 <div class="mb-3">
                     <label for="name" class="form-label">Model name</label>
                     <input type="text" class="form-control" id="name" name="name" maxlength="45" required
@@ -39,8 +39,17 @@
                     <label for="specs" class="form-label">Specifications (one per line, as <code>Label: value</code>)</label>
                     <textarea class="form-control" id="specs" name="specs" rows="5"><%= model.specs || '' %></textarea>
                 </div>
+                <% if (model.image_url) { %>
+                    <div class="mb-2">
+                        <img src="<%= model.image_url %>" alt="" style="max-height: 100px;" onerror="this.style.display='none'">
+                    </div>
+                <% } %>
                 <div class="mb-3">
-                    <label for="image_url" class="form-label">Image path (optional)</label>
+                    <label for="image" class="form-label">Upload a new image (optional)</label>
+                    <input type="file" class="form-control" id="image" name="image">
+                </div>
+                <div class="mb-3">
+                    <label for="image_url" class="form-label">...or image path</label>
                     <input type="text" class="form-control" id="image_url" name="image_url" maxlength="255"
                            value="<%= model.image_url || '' %>">
                 </div>

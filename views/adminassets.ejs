@@ -66,7 +66,7 @@
     <div class="card mb-5">
         <div class="card-header">Add a model</div>
         <div class="card-body">
-            <form action="/admin/assets/models" method="POST">
+            <form action="/admin/assets/models" method="POST" enctype="multipart/form-data">
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <label for="name" class="form-label">Model name</label>
@@ -88,9 +88,13 @@
                               placeholder="Sensor: 24.1MP APS-C&#10;Lens: 18-55mm kit&#10;Video: 1080p"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label for="image_url" class="form-label">Image path (optional)</label>
+                    <label for="image" class="form-label">Device image (optional)</label>
+                    <input type="file" class="form-control" id="image" name="image">
+                </div>
+                <div class="mb-3">
+                    <label for="image_url" class="form-label">...or an existing image path (optional)</label>
                     <input type="text" class="form-control" id="image_url" name="image_url" maxlength="255"
-                           placeholder="/images/canon-eos-200d.jpg (file in public/images)">
+                           placeholder="/images/canon-eos-200d.jpg (file already in public/images)">
                 </div>
                 <button type="submit" class="btn btn-primary">Add model</button>
             </form>
