@@ -40,11 +40,16 @@ module.exports = (db) => {
     // Assets overview: models + units
     // ---------------------------------------------------------
     router.get('/', async (req, res) => {
+        const q = req.query.q || '';
+
+        // INSECURE: q is interpolated directly into the SQL (SQL injection)
+        // and also passed to the view to be echoed back unescaped (reflected XSS)
         const modelsSql = `
             SELECT m.*,
                    (SELECT COUNT(*) FROM asset a WHERE a.model_id = m.id) AS total_units,
                    (SELECT COUNT(*) FROM asset a WHERE a.model_id = m.id AND ${UNIT_FREE}) AS free_units
             FROM asset_models m
+            WHERE m.name LIKE '%${q}%' OR m.type LIKE '%${q}%'
             ORDER BY m.type, m.name
         `;
 
@@ -66,12 +71,35 @@ module.exports = (db) => {
                 user: req.session.user,
                 models,
                 units,
+                q,
                 messages: req.flash('success'),
                 errors: req.flash('error')
             });
         } catch (err) {
             dbError(res, err);
         }
+    });
+
+    // ---------------------------------------------------------
+    // View an uploaded file by name (INSECURE: path traversal)
+    //  - no check that the resolved path stays inside uploadDir
+    //  - 'file' is taken straight from the query string
+    // ---------------------------------------------------------
+    router.get('/view-image', (req, res) => {
+        const file = req.query.file || '';
+        if (!file) {
+            req.flash('error', 'No file specified.');
+            return res.redirect('/admin/assets');
+        }
+
+        // INSECURE: path.join does not stop '../' from escaping uploadDir
+        const filePath = path.join(uploadDir, file);
+
+        res.sendFile(filePath, (err) => {
+            if (err) {
+                res.status(404).send('File not found: ' + file);
+            }
+        });
     });
 
     // ---------------------------------------------------------
