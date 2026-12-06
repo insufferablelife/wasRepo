@@ -197,9 +197,67 @@ app.get('/dashboard', checkAuthenticated, (req, res) => {
     });
 });
 
-//******** TODO: Insert code for admin route to render dashboard page for admin. ********//
 app.get('/admin', checkAuthenticated, checkAdmin, (req, res) => {
-    res.render('admin', { user: req.session.user });
+    const user = req.session.user;
+    const recentPostsSql = `
+        SELECT p.id, p.title, p.content, p.created_at, u.username
+        FROM forum_posts p
+        JOIN users u ON u.id = p.user_id
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT 5
+    `;
+
+    const pendingRequestsSql = `
+        SELECT r.id, r.user_id, u.username AS requester_username, m.name, m.type, m.specs,
+               a.serial_no, r.start_date, r.end_date, r.purpose, r.status, r.created_at
+        FROM asset_requests r
+        LEFT JOIN users u ON u.id = r.user_id
+        LEFT JOIN asset a ON a.id = r.asset_id
+        LEFT JOIN asset_models m ON m.id = COALESCE(r.model_id, a.model_id)
+        WHERE LOWER(r.status) = 'pending'
+        ORDER BY r.created_at DESC, r.id DESC
+    `;
+
+    const userRequestsSql = `
+        SELECT r.id, m.name, m.type, m.specs, a.serial_no,
+               r.start_date, r.end_date, r.purpose, r.status, r.created_at
+        FROM asset_requests r
+        LEFT JOIN asset a ON a.id = r.asset_id
+        LEFT JOIN asset_models m ON m.id = COALESCE(r.model_id, a.model_id)
+        WHERE r.user_id = ?
+        ORDER BY r.created_at DESC, r.id DESC
+    `;
+
+    db.query(recentPostsSql, (postsError, recentPosts) => {
+        if (postsError) {
+            console.error(postsError);
+            return res.status(500).send('Unable to load recent forum posts.');
+        }
+
+        db.query(pendingRequestsSql, (pendingError, pendingRequests) => {
+            if (pendingError) {
+                console.error(pendingError);
+                return res.status(500).send('Unable to load pending user requests.');
+            }
+
+            db.query(userRequestsSql, [user.id], (requestsError, requests) => {
+                if (requestsError) {
+                    console.error(requestsError);
+                    return res.status(500).send('Unable to load your asset requests.');
+                }
+
+                res.render('admin', {
+                    user,
+                    username: user.username,
+                    recentPosts,
+                    pendingRequests,
+                    requests,
+                    messages: req.flash('success'),
+                    errors: req.flash('error')
+                });
+            });
+        });
+    });
 });
 
 // Profile Routes (Fixed to prevent asset_models errors and support /profile/:id)
