@@ -59,6 +59,19 @@
         </div>
     <% } %>
 
+    <!-- Profile Picture -->
+    <section class="edit-card p-4 mb-4">
+        <h2 class="h5 mb-3">Profile Picture</h2>
+        <% if (formData.profile_picture) { %>
+            <img src="<%= formData.profile_picture %>" alt="Current profile picture" style="width: 110px; height: 110px; object-fit: cover; border-radius: 50%; margin-bottom: 15px;">
+        <% } %>
+        <form action="/profile/picture" method="POST" enctype="multipart/form-data">
+            <input type="file" name="profile_picture" class="form-control mb-2" accept="image/jpeg,image/png,image/webp" required>
+            <div class="form-text mb-3">JPG, PNG or WebP. Maximum 3MB.</div>
+            <button type="submit" class="btn btn-outline-dark">Upload Picture</button>
+        </form>
+    </section>
+
     <form action="/profile/edit" method="POST" class="edit-card p-4">
 
         <!-- Username -->

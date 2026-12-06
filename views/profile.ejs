@@ -79,7 +79,14 @@
     <!-- Profile Information -->
     <section class="profile-card p-4 mb-4">
 
-        <h2 class="mb-1"><%= profile.username %></h2>
+        <div class="d-flex align-items-center gap-3 mb-2">
+            <% if (profile.profile_picture) { %>
+                <img src="<%= profile.profile_picture %>" alt="<%= profile.username %>'s profile picture" style="width: 100px; height: 100px; object-fit: cover; border-radius: 50%;">
+            <% } else { %>
+                <div class="bg-secondary-subtle rounded-circle d-flex align-items-center justify-content-center" style="width: 100px; height: 100px; font-size: 2rem;">👤</div>
+            <% } %>
+            <h2 class="mb-1"><%= profile.username %></h2>
+        </div>
 
         <span class="badge text-bg-secondary">
             <%= profile.role %>

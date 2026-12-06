@@ -1,5 +1,10 @@
 const express = require('express');
 const mysql = require('mysql2');
+const multer = require('multer');
+const sharp = require('sharp');
+const fs = require('fs');
+const path = require('path');
+const { randomUUID } = require('crypto');
 
 //******** TODO: Insert code to import 'express-session' *********//
 const session = require('express-session')
@@ -7,6 +12,21 @@ const session = require('express-session')
 const flash = require('connect-flash');
 
 const app = express();
+
+// Profile picture uploads: validate and convert images before storing them publicly.
+const profilePictureFolder = path.join(__dirname, 'public', 'uploads', 'profile-pictures');
+fs.mkdirSync(profilePictureFolder, { recursive: true });
+
+const uploadProfilePicture = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, callback) => {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+            return callback(new Error('Only JPG, PNG and WebP pictures are accepted.'));
+        }
+        callback(null, true);
+    }
+}).single('profile_picture');
 
 // Database connection
 const db = mysql.createConnection({
@@ -265,13 +285,65 @@ app.get('/profile', checkAuthenticated, (req, res) => {
     res.redirect('/profile/' + req.session.user.id);
 });
 
+app.get('/profile/edit', checkAuthenticated, (req, res) => {
+    const userId = req.session.user.id;
+    const sql = `
+        SELECT u.id, u.username, u.email, u.contact, u.home_address, u.work_address, p.about_me, p.profile_picture
+        FROM users u
+        LEFT JOIN user_profiles p ON p.user_id = u.id
+        WHERE u.id = ?
+    `;
+    db.query(sql, [userId], (err, results) => {
+        if (err || results.length === 0) {
+            return res.status(404).send('User not found.');
+        }
+        res.render('profile-edit', {
+            formData: results[0],
+            errors: req.flash('error'),
+            success: req.flash('success'),
+            error: [],
+            user: req.session.user
+        });
+    });
+});
+
+app.post('/profile/edit', checkAuthenticated, (req, res) => {
+    const userId = req.session.user.id;
+    const { username, email, contact, home_address, work_address, about_me } = req.body;
+
+    const updateUserSql = `
+        UPDATE users SET username = ?, email = ?, contact = ?, home_address = ?, work_address = ?
+        WHERE id = ?
+    `;
+    const upsertProfileSql = `
+        INSERT INTO user_profiles (user_id, about_me) VALUES (?, ?)
+        ON DUPLICATE KEY UPDATE about_me = ?
+    `;
+
+    db.query(updateUserSql, [username, email, contact, home_address, work_address || null, userId], (err) => {
+        if (err) {
+            req.flash('error', 'Failed to update profile: ' + err.message);
+            req.flash('formData', req.body);
+            return res.redirect('/profile/edit');
+        }
+
+        db.query(upsertProfileSql, [userId, about_me || '', about_me || ''], (err2) => {
+            if (err2) console.error(err2);
+            req.session.user.username = username;
+            req.session.user.email = email;
+            req.flash('success', 'Profile updated successfully.');
+            res.redirect('/profile/' + userId);
+        });
+    });
+});
+
 app.get('/profile/:id', checkAuthenticated, (req, res) => {
     const profileId = req.params.id;
     const currentUserId = req.session.user.id;
     const isOwnProfile = String(profileId) === String(currentUserId);
 
     const userSql = `
-        SELECT u.id, u.username, u.email, u.contact, u.role, u.home_address, u.work_address, p.about_me
+        SELECT u.id, u.username, u.email, u.contact, u.role, u.home_address, u.work_address, p.about_me, p.profile_picture
         FROM users u
         LEFT JOIN user_profiles p ON p.user_id = u.id
         WHERE u.id = ?
@@ -338,54 +410,61 @@ app.get('/profile/:id', checkAuthenticated, (req, res) => {
     });
 });
 
-app.get('/profile/edit', checkAuthenticated, (req, res) => {
-    const userId = req.session.user.id;
-    const sql = `
-        SELECT u.id, u.username, u.email, u.contact, u.home_address, u.work_address, p.about_me
-        FROM users u
-        LEFT JOIN user_profiles p ON p.user_id = u.id
-        WHERE u.id = ?
-    `;
-    db.query(sql, [userId], (err, results) => {
-        if (err || results.length === 0) {
-            return res.status(404).send('User not found.');
+// Upload or replace a profile picture (separate from the existing text edit form).
+app.post('/profile/picture', checkAuthenticated, (req, res) => {
+    uploadProfilePicture(req, res, async (uploadErr) => {
+        if (uploadErr) {
+            req.flash('error', uploadErr.message);
+            return res.redirect('/profile/edit');
         }
-        res.render('edit_profile', {
-            formData: results[0],
-            errors: req.flash('error'),
-            success: req.flash('success'),
-            user: req.session.user
-        });
-    });
-});
-
-app.post('/profile/edit', checkAuthenticated, (req, res) => {
-    const userId = req.session.user.id;
-    const { username, email, contact, home_address, work_address, about_me } = req.body;
-
-    const updateUserSql = `
-        UPDATE users SET username = ?, email = ?, contact = ?, home_address = ?, work_address = ?
-        WHERE id = ?
-    `;
-    const upsertProfileSql = `
-        INSERT INTO user_profiles (user_id, about_me) VALUES (?, ?)
-        ON DUPLICATE KEY UPDATE about_me = ?
-    `;
-
-    db.query(updateUserSql, [username, email, contact, home_address, work_address || null, userId], (err) => {
-        if (err) {
-            req.flash('error', 'Failed to update profile: ' + err.message);
-            req.flash('formData', req.body);
+        if (!req.file) {
+            req.flash('error', 'Please choose a picture to upload.');
             return res.redirect('/profile/edit');
         }
 
-        db.query(upsertProfileSql, [userId, about_me || '', about_me || ''], (err2) => {
-            if (err2) console.error(err2);
-            req.session.user.username = username;
-            req.session.user.email = email;
-            req.flash('success', 'Profile updated successfully.');
-            res.redirect('/profile/' + userId);
-        });
+        let newFilePath;
+        try {
+            const newFilename = randomUUID() + '.webp';
+            const newUrl = '/uploads/profile-pictures/' + newFilename;
+            newFilePath = path.join(profilePictureFolder, newFilename);
+
+            // Decoding and re-encoding prevents uploaded content from being served as code.
+            const picture = await sharp(req.file.buffer, { limitInputPixels: 16000000 })
+                .rotate()
+                .resize(512, 512, { fit: 'cover', withoutEnlargement: true })
+                .webp({ quality: 85 })
+                .toBuffer();
+            await fs.promises.writeFile(newFilePath, picture, { flag: 'wx' });
+
+            db.query('SELECT profile_picture FROM user_profiles WHERE user_id = ?',
+                [req.session.user.id], (selectErr, rows) => {
+                    if (selectErr) {
+                        fs.promises.unlink(newFilePath).catch(console.error);
+                        req.flash('error', 'Unable to update profile picture.');
+                        return res.redirect('/profile/edit');
+                    }
+                    const previousPicture = rows.length ? rows[0].profile_picture : null;
+                    db.query(`INSERT INTO user_profiles (user_id, profile_picture) VALUES (?, ?)
+                              ON DUPLICATE KEY UPDATE profile_picture = VALUES(profile_picture)`,
+                        [req.session.user.id, newUrl], (saveErr) => {
+                            if (saveErr) {
+                                fs.promises.unlink(newFilePath).catch(console.error);
+                                req.flash('error', 'Unable to update profile picture.');
+                                return res.redirect('/profile/edit');
+                            }
+                            if (previousPicture && /^\/uploads\/profile-pictures\/[a-f0-9-]{36}\.webp$/.test(previousPicture)) {
+                                fs.promises.unlink(path.join(profilePictureFolder, path.basename(previousPicture))).catch(console.error);
+                            }
+                            req.flash('success', 'Profile picture updated successfully.');
+                            res.redirect('/profile/' + req.session.user.id);
+                        });
+                });
+        } catch (err) {
+            if (newFilePath) fs.promises.unlink(newFilePath).catch(() => {});
+            console.error('Profile picture upload failed:', err);
+            req.flash('error', 'Invalid picture. Please upload a valid JPG, PNG or WebP image (3MB max).');
+            res.redirect('/profile/edit');
+        }
     });
 });
 

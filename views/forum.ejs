@@ -89,7 +89,7 @@
                     <% } %>
                     <h5><a class="text-decoration-none text-dark" href="/forum/<%= post.id %>"><%- post.title %></a></h5>
                     <div class="post-meta">
-                        By <a href="/profile/<%= post.user_id %>" class="text-decoration-none fw-semibold"><%= post.username %></a> · <%= post.category_name %> ·
+                        <% if (post.profile_picture) { %><img src="<%= post.profile_picture %>" alt="" style="width: 28px; height: 28px; object-fit: cover; border-radius: 50%; vertical-align: middle; margin-right: 6px;"><% } %>By <a href="/profile/<%= post.user_id %>" class="text-decoration-none fw-semibold"><%= post.username %></a> · <%= post.category_name %> ·
                         <%= new Date(post.created_at).toLocaleString() %> ·
                         <%= post.reply_count %> replies
                     </div>

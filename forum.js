@@ -12,10 +12,11 @@ module.exports = function(db) {
             SELECT
                 p.id, p.user_id, p.category_id, p.title, p.content,
                 p.is_pinned, p.created_at, p.updated_at,
-                u.username,
+                u.username, up.profile_picture,
                 fc.name AS category_name
             FROM forum_posts p
             JOIN users u ON p.user_id = u.id
+            LEFT JOIN user_profiles up ON up.user_id = u.id
             JOIN forum_categories fc ON p.category_id = fc.id
             WHERE p.id = ?
         `;
@@ -36,11 +37,12 @@ module.exports = function(db) {
             SELECT
                 p.id, p.user_id, p.title, p.content, p.is_pinned,
                 p.created_at, p.updated_at,
-                u.username,
+                u.username, up.profile_picture,
                 fc.name AS category_name,
                 (SELECT COUNT(*) FROM forum_comments c WHERE c.post_id = p.id) AS reply_count
             FROM forum_posts p
             JOIN users u ON p.user_id = u.id
+            LEFT JOIN user_profiles up ON up.user_id = u.id
             JOIN forum_categories fc ON p.category_id = fc.id
         `;
         const params = [];
@@ -356,9 +358,10 @@ module.exports = function(db) {
             const post = results[0];
             const sql = `
                 SELECT c.id, c.post_id, c.user_id, c.content,
-                       c.created_at, c.updated_at, u.username
+                       c.created_at, c.updated_at, u.username, up.profile_picture
                 FROM forum_comments c
                 JOIN users u ON c.user_id = u.id
+                LEFT JOIN user_profiles up ON up.user_id = u.id
                 WHERE c.post_id = ?
                 ORDER BY c.created_at ASC
             `;
