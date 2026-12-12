@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- FIX [Missing Viewport Meta Tag]: Added responsive viewport declaration for consistent rendering across viewports. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Management Board</title>
     <style>
         body {
@@ -109,13 +111,22 @@
 </head>
 <body>
     <div class="container">
+        <!-- FIX [Access Control / Route Enforcement]: Ensure /admin enforces admin authentication and authorization server-side. -->
         <a href="/admin" class="back-link">&larr; Back to Admin Dashboard</a>
         <h2>User Management Board</h2>
 
         <div class="header-top">
+            <!-- FIX [SQL Injection & Access Control in Search]: Ensure /admin/users enforces admin role and uses parameterized queries with escaped LIKE wildcards server-side. -->
             <form action="/admin/users" method="GET" class="search-form">
                 <label for="search">Search Users</label>
-                <input type="text" id="search" name="search" value="<%= search %>" placeholder="Search by username, email, home address...">
+                <!-- FIX [Reflected XSS / Undefined Value Handling]: Guard search so non-string or undefined values default safely to an empty string inside escaped EJS output. -->
+                <input
+                    type="text"
+                    id="search"
+                    name="search"
+                    value="<%= typeof search === 'string' ? search : '' %>"
+                    placeholder="Search by username, email, home address..."
+                >
                 <button type="submit">Search</button>
             </form>
         </div>
@@ -133,18 +144,28 @@
                 </tr>
             </thead>
             <tbody>
-                <% if (users && users.length > 0) { %>
+                <!-- FIX [Type Safety on Template Input]: Verify users is an array before checking length. -->
+                <% if (Array.isArray(users) && users.length > 0) { %>
                     <% users.forEach(u => { %>
+                        <!-- FIX [Null/Undefined Role Crash & Case Normalization]: Coerce null/undefined role safely before lowercasing/uppercasing. -->
+                        <% const normalizedRole = String(u.role || 'user').toLowerCase(); %>
                         <tr>
-                            <td><%- u.id %></td>
-                            <td><%- u.username %></td>
-                            <td><%- u.email %></td>
-                            <td><%- u.home_address %></td>
-                            <td><%- u.work_address ? u.work_address : 'N/A' %></td>
-                            <td><%- u.contact %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.id %> to HTML-escaped <%= u.id %>. -->
+                            <td><%= u.id %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.username %> to HTML-escaped <%= u.username %>. -->
+                            <td><%= u.username %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.email %> to HTML-escaped <%= u.email %>. -->
+                            <td><%= u.email %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.home_address %> to HTML-escaped <%= u.home_address %>. -->
+                            <td><%= u.home_address %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- ... %> to HTML-escaped <%= ... %>. -->
+                            <td><%= u.work_address ? u.work_address : 'N/A' %></td>
+                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.contact %> to HTML-escaped <%= u.contact %>. -->
+                            <td><%= u.contact %></td>
                             <td>
-                                <span class="<%= u.role === 'admin' ? 'role-admin' : 'role-user' %>">
-                                    <%= u.role.toUpperCase() %>
+                                <!-- FIX [Role Class & Text Consistency]: Used normalizedRole so class and label stay consistent without runtime TypeError. -->
+                                <span class="<%= normalizedRole === 'admin' ? 'role-admin' : 'role-user' %>">
+                                    <%= normalizedRole.toUpperCase() %>
                                 </span>
                             </td>
                         </tr>
