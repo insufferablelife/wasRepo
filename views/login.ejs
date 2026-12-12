@@ -1,6 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
@@ -34,20 +36,6 @@
 
         .brand-box:hover {
             background-color: #4b5563;
-        }
-
-        .btn-logout {
-            background-color: #dc3545;
-            color: #ffffff !important;
-            border-radius: 6px;
-            padding: 0.4rem 0.8rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: background-color 0.2s ease;
-        }
-
-        .btn-logout:hover {
-            background-color: #bb2d3b;
         }
 
         .main-container {
@@ -143,7 +131,7 @@
             <!-- Left Side -->
             <div class="d-flex align-items-center gap-3">
                 <a href="/" class="brand-box">GITSAS</a>
-                
+
                 <div class="dropdown">
                     <a class="nav-link dropdown-toggle text-light" href="#" id="siteResourcesDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Site Resources
@@ -154,13 +142,6 @@
                     </ul>
                 </div>
             </div>
-
-            <!-- Right Side -->
-            <div class="d-flex align-items-center gap-3">
-                <a href="/login" class="nav-link text-light">Login</a>
-                <a href="/register" class="nav-link text-light">Register</a>
-                <a href="/logout" class="btn-logout">Logout</a>
-            </div>
         </div>
     </nav>
 
@@ -168,17 +149,17 @@
     <div class="main-container">
         <div class="auth-box">
             <h1>Login</h1>
-            
-            <% if (errors && errors.length > 0) { %>
-                <div class="alert alert-danger mb-3">
+
+            <% if (typeof errors !== 'undefined' && Array.isArray(errors) && errors.length > 0) { %>
+                <div class="alert alert-danger mb-3" role="alert">
                     <% errors.forEach(function(error) { %>
                         <p class="mb-1"><%= error %></p>
                     <% }); %>
                 </div>
             <% } %>
 
-            <% if (messages && messages.length > 0) { %>
-                <div class="alert alert-success mb-3">
+            <% if (typeof messages !== 'undefined' && Array.isArray(messages) && messages.length > 0) { %>
+                <div class="alert alert-success mb-3" role="status">
                     <% messages.forEach(function(message) { %>
                         <p class="mb-1"><%= message %></p>
                     <% }); %>
@@ -186,13 +167,16 @@
             <% } %>
 
             <form action="/login" method="POST">
+                <% if (typeof csrfToken !== 'undefined' && csrfToken) { %>
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <% } %>
                 <div class="mb-3">
                     <label for="email" class="form-label">Email:</label>
-                    <input type="text" id="email" name="email" class="form-control">
+                    <input type="email" id="email" name="email" class="form-control" autocomplete="email" required>
                 </div>
                 <div class="mb-3">
                     <label for="password" class="form-label">Password:</label>
-                    <input type="text" id="password" name="password" class="form-control">
+                    <input type="password" id="password" name="password" class="form-control" autocomplete="current-password" required>
                 </div>
                 <button type="submit" class="btn btn-primary">Login</button>
             </form>
