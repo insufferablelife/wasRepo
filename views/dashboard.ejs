@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dashboard - GITSAS</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Added SRI hash and crossorigin attribute to prevent CDN supply-chain tampering -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" 
+          rel="stylesheet" 
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" 
+          crossorigin="anonymous">
     <style>
         body {
             background-color: #121212;
@@ -38,10 +42,11 @@
         .btn-logout {
             background-color: #dc3545;
             color: #ffffff;
+            border: none;
             border-radius: 6px;
             padding: 0.4rem 0.8rem;
             font-weight: 600;
-            text-decoration: none;
+            cursor: pointer;
         }
 
         .btn-logout:hover {
@@ -74,6 +79,7 @@
             font-size: 2rem;
             font-weight: bold;
             margin-bottom: 0.5rem;
+            overflow-wrap: anywhere;
         }
 
         .welcome-box p {
@@ -86,11 +92,19 @@
             margin-bottom: 1.25rem;
         }
 
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            gap: 1rem;
+        }
+
         .panel-title {
             color: #ffffff;
             font-size: 1.25rem;
             font-weight: bold;
-            margin: 0.35rem 0 1.25rem;
+            margin: 0;
         }
 
         .view-forum-link {
@@ -98,6 +112,7 @@
             font-size: 0.9rem;
             font-weight: 600;
             text-decoration: none;
+            white-space: nowrap;
         }
 
         .view-forum-link:hover {
@@ -136,6 +151,11 @@
             color: #d1d5db;
             margin: 0.5rem 0 0;
             overflow-wrap: anywhere;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
 
         .table-dashboard {
@@ -151,6 +171,10 @@
             font-weight: 600;
             text-transform: uppercase;
             white-space: nowrap;
+        }
+
+        .table-dashboard td {
+            overflow-wrap: anywhere;
         }
 
         .status-text {
@@ -175,6 +199,28 @@
     </style>
 </head>
 <body>
+    <%
+        // Safe defaults to prevent ReferenceErrors if controller omits template locals
+        const safeMessages = Array.isArray(locals.messages) ? locals.messages : [];
+        const safeErrors = Array.isArray(locals.errors) ? locals.errors : [];
+        const safeUsername = typeof locals.username === 'string' && locals.username.trim() ? locals.username : 'User';
+        const safePosts = Array.isArray(locals.recentPosts) ? locals.recentPosts : [];
+        const safeRequests = Array.isArray(locals.requests) ? locals.requests : [];
+        const csrfToken = typeof locals.csrfToken === 'string' ? locals.csrfToken : '';
+
+        function formatDateTime(val) {
+            if (!val) return 'Unknown date';
+            const d = new Date(val);
+            return Number.isNaN(d.getTime()) ? 'Unknown date' : d.toLocaleString();
+        }
+
+        function formatDate(val) {
+            if (!val) return '-';
+            const d = new Date(val);
+            return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString();
+        }
+    %>
+
     <nav class="navbar navbar-dark navbar-custom">
         <div class="container-fluid">
             <div class="d-flex align-items-center gap-3">
@@ -182,46 +228,51 @@
                 <a href="/assets/request" class="nav-link text-light">Asset Request</a>
                 <a href="/forum" class="nav-link text-light">Forum</a>
             </div>
-            <a href="/logout" class="btn-logout">Logout</a>
+            <%# Use POST + CSRF token for logout to prevent Logout CSRF attacks %>
+            <form action="/logout" method="POST" class="m-0">
+                <% if (csrfToken) { %>
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <% } %>
+                <button type="submit" class="btn-logout">Logout</button>
+            </form>
         </div>
     </nav>
 
     <main class="dashboard-container">
-        <% if (messages && messages.length > 0) { %>
-            <div class="alert alert-success">
-                <% messages.forEach(function(message) { %>
+        <% if (safeMessages.length > 0) { %>
+            <div class="alert alert-success" role="status">
+                <% safeMessages.forEach(function(message) { %>
                     <div><%= message %></div>
                 <% }); %>
             </div>
         <% } %>
-        <% if (errors && errors.length > 0) { %>
-            <div class="alert alert-danger">
-                <% errors.forEach(function(error) { %>
+        <% if (safeErrors.length > 0) { %>
+            <div class="alert alert-danger" role="alert">
+                <% safeErrors.forEach(function(error) { %>
                     <div><%= error %></div>
                 <% }); %>
             </div>
         <% } %>
 
-        <!-- Welcome area: username is supplied from the authenticated session by the dashboard route. -->
         <section class="welcome-box" aria-labelledby="welcome-heading">
-            <h1 id="welcome-heading">Welcome, <%= username %></h1>
-            <p>Yo, here are tha latest of the latest community discussions and yo requests.</p>
+            <h1 id="welcome-heading">Welcome, <%= safeUsername %></h1>
+            <p>Here are the latest community discussions and your asset requests.</p>
         </section>
 
-        <!-- Security note: forum titles and content are user-submitted. Unescaped EJS output (&lt;%- ... %&gt;) here could let injected markup or scripts execute in every viewer's browser (stored XSS). Keep using escaped EJS output to HTML-escape these values. -->
-        <!-- Recent posts come from the five newest forum entries; the link opens the full forum. -->
         <section class="dashboard-panel" aria-labelledby="forum-posts-heading">
-            <a class="view-forum-link" href="/forum">View Forum &rarr;</a>
-            <h2 class="panel-title" id="forum-posts-heading">Recent Forum Posts</h2>
+            <div class="panel-header">
+                <h2 class="panel-title" id="forum-posts-heading">Recent Forum Posts</h2>
+                <a class="view-forum-link" href="/forum">View Forum &rarr;</a>
+            </div>
 
-            <% if (recentPosts && recentPosts.length > 0) { %>
-                <% recentPosts.forEach(function(post) { %>
+            <% if (safePosts.length > 0) { %>
+                <% safePosts.forEach(function(post) { %>
                     <article class="post-item">
-                        <a class="post-title" href="/forum/<%= post.id %>"><%= post.title %></a>
+                        <a class="post-title" href="/forum/<%= encodeURIComponent(post.id) %>"><%= post.title || 'Untitled Post' %></a>
                         <div class="post-meta">
-                            By <%= post.username %> &middot; <%= new Date(post.created_at).toLocaleString() %>
+                            By <%= post.username || 'Anonymous' %> &middot; <%= formatDateTime(post.created_at) %>
                         </div>
-                        <p class="post-preview"><%= post.content %></p>
+                        <p class="post-preview"><%= post.content || '' %></p>
                     </article>
                 <% }); %>
             <% } else { %>
@@ -229,11 +280,12 @@
             <% } %>
         </section>
 
-        <!-- Request details are limited to the authenticated user and safely escaped in the table. -->
         <section class="dashboard-panel" aria-labelledby="requests-heading">
-            <h2 class="panel-title" id="requests-heading">Your Asset Requests</h2>
+            <div class="panel-header">
+                <h2 class="panel-title" id="requests-heading">Your Asset Requests</h2>
+            </div>
 
-            <% if (requests && requests.length > 0) { %>
+            <% if (safeRequests.length > 0) { %>
                 <div class="table-responsive">
                     <table class="table table-dashboard align-middle">
                         <thead>
@@ -247,24 +299,24 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <% requests.forEach(function(request) { %>
+                            <% safeRequests.forEach(function(request) { %>
                                 <tr>
                                     <td>
                                         <strong><%= request.name || 'Model to be assigned' %></strong>
                                         <% if (request.type) { %>
                                             <div class="muted-copy"><%= request.type %></div>
                                         <% } %>
-                                        <div class="muted-copy">
-                                            <%= request.ram ? request.ram + ' RAM' : '' %>
-                                            <%= request.ram && request.storage ? ' / ' : '' %>
-                                            <%= request.storage || '' %>
-                                        </div>
+                                        <% if (request.ram || request.storage) { %>
+                                            <div class="muted-copy">
+                                                <%= [request.ram ? request.ram + ' RAM' : '', request.storage || ''].filter(Boolean).join(' / ') %>
+                                            </div>
+                                        <% } %>
                                     </td>
                                     <td><%= request.serial_no || 'To be assigned' %></td>
-                                    <td><%= request.start_date ? new Date(request.start_date).toLocaleDateString() : '-' %> to <%= request.end_date ? new Date(request.end_date).toLocaleDateString() : '-' %></td>
-                                    <td><%= request.purpose %></td>
-                                    <td><span class="status-text"><%= request.status %></span></td>
-                                    <td><%= new Date(request.created_at).toLocaleDateString() %></td>
+                                    <td><%= formatDate(request.start_date) %> to <%= formatDate(request.end_date) %></td>
+                                    <td><%= request.purpose || '-' %></td>
+                                    <td><span class="status-text"><%= request.status || 'Pending' %></span></td>
+                                    <td><%= formatDate(request.created_at) %></td>
                                 </tr>
                             <% }); %>
                         </tbody>
@@ -275,7 +327,5 @@
             <% } %>
         </section>
     </main>
-
-    <!-- Optional next steps: add CSRF tokens to POST forms, validate page numbers for pagination, and log user actions without recording sensitive data. -->
 </body>
 </html>

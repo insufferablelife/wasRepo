@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <!-- FIX [Missing Viewport Meta Tag]: Added responsive viewport declaration for consistent rendering across viewports. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Management Board</title>
     <style>
@@ -64,6 +63,7 @@
             padding: 12px 15px;
             text-align: left;
             border-bottom: 1px solid #ddd;
+            overflow-wrap: anywhere;
         }
         th {
             background-color: #111;
@@ -72,7 +72,6 @@
             font-size: 13px;
             letter-spacing: 0.5px;
         }
-        /* Alternating rows: Black and White */
         tr:nth-child(odd) {
             background-color: #ffffff;
             color: #000000;
@@ -81,21 +80,19 @@
             background-color: #000000;
             color: #ffffff;
         }
-        /* Role styling: Users in dark blue, Admins in burgundy */
         .role-user {
-            color: #00008B; /* Dark Blue */
+            color: #00008B;
             font-weight: bold;
         }
         .role-admin {
-            color: #800020; /* Burgundy */
+            color: #800020;
             font-weight: bold;
         }
-        /* Adjust role text contrast for alternating black rows */
         tr:nth-child(even) .role-user {
-            color: #4169E1; /* Royal Blue for visibility on black rows */
+            color: #4169E1;
         }
         tr:nth-child(even) .role-admin {
-            color: #C71585; /* Medium Violet Red / Bright Burgundy for visibility on black rows */
+            color: #C71585;
         }
         .back-link {
             display: inline-block;
@@ -110,21 +107,25 @@
     </style>
 </head>
 <body>
+    <%
+        const safeUsers = Array.isArray(locals.users) ? locals.users : [];
+        const safeSearch = typeof locals.search === 'string' ? locals.search : '';
+    %>
+
     <div class="container">
-        <!-- FIX [Access Control / Route Enforcement]: Ensure /admin enforces admin authentication and authorization server-side. -->
+        <%# Ensure /admin enforces admin authentication and authorization server-side %>
         <a href="/admin" class="back-link">&larr; Back to Admin Dashboard</a>
         <h2>User Management Board</h2>
 
         <div class="header-top">
-            <!-- FIX [SQL Injection & Access Control in Search]: Ensure /admin/users enforces admin role and uses parameterized queries with escaped LIKE wildcards server-side. -->
+            <%# Ensure /admin/users enforces admin role and uses parameterized queries server-side %>
             <form action="/admin/users" method="GET" class="search-form">
                 <label for="search">Search Users</label>
-                <!-- FIX [Reflected XSS / Undefined Value Handling]: Guard search so non-string or undefined values default safely to an empty string inside escaped EJS output. -->
                 <input
                     type="text"
                     id="search"
                     name="search"
-                    value="<%= typeof search === 'string' ? search : '' %>"
+                    value="<%= safeSearch %>"
                     placeholder="Search by username, email, home address..."
                 >
                 <button type="submit">Search</button>
@@ -144,32 +145,26 @@
                 </tr>
             </thead>
             <tbody>
-                <!-- FIX [Type Safety on Template Input]: Verify users is an array before checking length. -->
-                <% if (Array.isArray(users) && users.length > 0) { %>
-                    <% users.forEach(u => { %>
-                        <!-- FIX [Null/Undefined Role Crash & Case Normalization]: Coerce null/undefined role safely before lowercasing/uppercasing. -->
-                        <% const normalizedRole = String(u.role || 'user').toLowerCase(); %>
+                <% if (safeUsers.length > 0) { %>
+                    <% safeUsers.forEach(function(u) { %>
+                        <%
+                            const item = u && typeof u === 'object' ? u : {};
+                            const normalizedRole = String(item.role || 'user').toLowerCase();
+                        %>
                         <tr>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.id %> to HTML-escaped <%= u.id %>. -->
-                            <td><%= u.id %></td>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.username %> to HTML-escaped <%= u.username %>. -->
-                            <td><%= u.username %></td>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.email %> to HTML-escaped <%= u.email %>. -->
-                            <td><%= u.email %></td>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.home_address %> to HTML-escaped <%= u.home_address %>. -->
-                            <td><%= u.home_address %></td>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- ... %> to HTML-escaped <%= ... %>. -->
-                            <td><%= u.work_address ? u.work_address : 'N/A' %></td>
-                            <!-- FIX [Stored XSS]: Switched from unescaped <%- u.contact %> to HTML-escaped <%= u.contact %>. -->
-                            <td><%= u.contact %></td>
+                            <td><%= item.id != null ? item.id : '-' %></td>
+                            <td><%= item.username != null ? item.username : '-' %></td>
+                            <td><%= item.email != null ? item.email : '-' %></td>
+                            <td><%= item.home_address != null ? item.home_address : '-' %></td>
+                            <td><%= item.work_address ? item.work_address : 'N/A' %></td>
+                            <td><%= item.contact != null ? item.contact : '-' %></td>
                             <td>
-                                <!-- FIX [Role Class & Text Consistency]: Used normalizedRole so class and label stay consistent without runtime TypeError. -->
                                 <span class="<%= normalizedRole === 'admin' ? 'role-admin' : 'role-user' %>">
                                     <%= normalizedRole.toUpperCase() %>
                                 </span>
                             </td>
                         </tr>
-                    <% }) %>
+                    <% }); %>
                 <% } else { %>
                     <tr>
                         <td colspan="7" style="text-align: center; padding: 20px;">No users found.</td>

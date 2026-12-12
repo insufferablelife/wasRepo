@@ -485,10 +485,34 @@ const forumRouter = require('./forum')(db);
 app.use('/forum', checkAuthenticated, forumRouter);
 
 //******** TODO: Insert code for logout route ********//
-app.get('/logout', (req, res) => {
-    req.session.destroy();
-    res.redirect('/');
+app.post('/logout', (req, res) => {
+    // Ensure your CSRF middleware (e.g., csrf-csrf or csurf) validates req.body._csrf
+    // before this handler runs, or verify it explicitly if using a custom token.
+
+    if (!req.session) {
+        res.clearCookie('connect.sid', { path: '/' });
+        return res.redirect('/');
+    }
+
+    req.session.destroy((err) => {
+        if (err) {
+            console.error('Session destruction failed:', err);
+            // Avoid leaking internal error details to the client
+            return res.status(500).redirect('/dashboard');
+        }
+
+        // Match the cookie name and options used by express-session
+        res.clearCookie('connect.sid', {
+            path: '/',
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production'
+        });
+
+        return res.redirect('/');
+    });
 });
+
 
 // Starting the server
 app.listen(3000, () => {
