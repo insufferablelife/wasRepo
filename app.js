@@ -120,24 +120,26 @@ const validateRegistration = (req, res, next) => {
 app.post('/register', validateRegistration, (req, res) => {
     const { username, email, password, home_address, work_address, contact } = req.body;
     const role = 'user';
+    const workAddrValue = work_address ? work_address : null;
 
-    const workAddrValue = work_address ? `'${work_address}'` : 'NULL';
-
-    // INSECURE: Direct variable interpolation allows breaking out of SQL syntax
     const sql = `
         INSERT INTO users (username, email, password, contact, role, home_address, work_address)
-        VALUES ('${username}', '${email}', SHA2('${password}', 256), '${contact}', '${role}', '${home_address}', ${workAddrValue})
+        VALUES (?, ?, SHA2(?, 256), ?, ?, ?, ?)
     `;
 
-    db.query(sql, (err, result) => {
-        if (err) {
-            console.error(err);
-            return res.status(500).send('Registration failed. Error: ' + err.message);
-        }
+    db.query(
+        sql,
+        [username, email, password, contact, role, home_address, workAddrValue],
+        (err, result) => {
+            if (err) {
+                console.error(err);
+                return res.status(500).send('Registration failed. Error: ' + err.message);
+            }
 
-        req.flash('success', 'Registration successful! Please log in.');
-        res.redirect('/login');
-    });
+            req.flash('success', 'Registration successful! Please log in.');
+            res.redirect('/login');
+        }
+    );
 });
 
 //******** TODO: Insert code for login routes to render login page below ********//
