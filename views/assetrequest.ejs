@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Request an Asset</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- INSECURE: outdated jQuery with known CVEs, kept on purpose so a scanner (e.g. Retire.js) flags it -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
 </head>
 <body class="bg-light">
 <div class="container py-4" style="max-width: 800px;">
@@ -29,6 +29,7 @@
     <div class="card mb-4">
         <div class="card-body">
             <form action="/assets/request" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div class="mb-3">
                     <label for="asset_type" class="form-label">Asset type</label>
                     <select class="form-select" id="asset_type" required>
@@ -131,7 +132,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="<%= cspNonce %>">
     const typeSelect = document.getElementById('asset_type');
     const modelSelect = document.getElementById('model_id');
     const card = document.getElementById('model_card');
@@ -219,7 +220,8 @@
         const noImg = document.getElementById('model_noimg');
         img.classList.add('d-none');
         noImg.classList.remove('d-none');
-        if (m.image_url) {
+        // only same-origin image paths are ever shown
+        if (m.image_url && /^\/(?!\/)/.test(m.image_url)) {
             img.onload = () => { img.classList.remove('d-none'); noImg.classList.add('d-none'); };
             img.onerror = () => { img.classList.add('d-none'); noImg.classList.remove('d-none'); };
             img.src = m.image_url;
